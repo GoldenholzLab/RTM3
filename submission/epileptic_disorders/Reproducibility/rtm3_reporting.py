@@ -45,15 +45,34 @@ def paired_condition_labels(frame):
     return [f"s={s:.1f}; FAR={f:.1f}/day" for s, f in zip(frame.sensitivity, frame.FAR)]
 
 
+def _counts_with_percentages(counts, denominator):
+    """Use the same two-decimal percentages as the outcome tables."""
+    shares = counts / denominator
+    return [f"{n} ({share:.2%})" if pd.notna(share) else f"{n} (NA)"
+            for n, share in zip(counts, shares)]
+
+
+def paired_classification_table(paired):
+    """Table 14. The four classifications partition the selected cohort in each row."""
+    frame = paired["summary"]
+    total = paired["metadata"]["n_potential_participants"]
+    selected = frame.n_selected
+    return pd.DataFrame({
+        "Condition": paired_condition_labels(frame),
+        f"Selected n (% of {total:,})": _counts_with_percentages(selected, total),
+        "Both RTM n (% of selected)": _counts_with_percentages(frame.n_both_RTM, selected),
+        "Measurement-only n (% of selected)": _counts_with_percentages(frame.n_measurement_only, selected),
+        "True-only n (% of selected)": _counts_with_percentages(frame.n_latent_only, selected),
+        "Neither RTM n (% of selected)": _counts_with_percentages(frame.n_neither_RTM, selected),
+    })
+
+
 def show_paired_results(paired):
     """Every requested condition, four paired cells, both denominators and diagnostics."""
     frame = paired["summary"]
     labels = paired_condition_labels(frame)
-    display(Markdown("### Paired classification counts"))
-    display(pd.DataFrame({"Condition": labels, "Selected n": frame.n_selected,
-        "Both RTM n": frame.n_both_RTM, "Measurement-only n": frame.n_measurement_only,
-        "Latent-only n": frame.n_latent_only, "Neither RTM n": frame.n_neither_RTM
-    }).style.hide(axis="index"))
+    display(Markdown("### Paired classification counts and percentages"))
+    display(paired_classification_table(paired).style.hide(axis="index"))
     display(Markdown("### Paired prevalence and discordance"))
     display(pd.DataFrame({"Condition": labels,
         "Measured RTM %": 100*frame.measured_RTM_fraction,
@@ -232,17 +251,23 @@ def show_design(results):
     display(metadata["cohort_generation_diagnostics"])
 
 
-def show_fixed_membership_diagnostics(results):
-    """Report retained identities that fail condition-specific enrollment."""
+def fixed_membership_table(results):
+    """Table 7. Meeting and failing the current criteria partition the retained cohort."""
     fixed = results["cohort"].query("cohort_strategy == 'Fixed perfect-detector cohort'")
-    table = pd.DataFrame({
+    total, = fixed.n_total.unique()
+    retained = fixed.n_eligible
+    failing = fixed.n_selected_failing_current_eligibility
+    return pd.DataFrame({
         "Condition": condition_labels(fixed),
-        "Retained n": fixed.n_eligible,
-        "Retained meeting current criteria n": fixed.n_eligible - fixed.n_selected_failing_current_eligibility,
-        "Retained failing current criteria n": fixed.n_selected_failing_current_eligibility,
-        "Eligible in all potential participants n": fixed.n_currently_eligible,
+        f"Retained n (% of {total:,})": _counts_with_percentages(retained, total),
+        "Retained meeting current criteria n (% of retained)": _counts_with_percentages(retained - failing, retained),
+        "Retained failing current criteria n (% of retained)": _counts_with_percentages(failing, retained),
+        f"Eligible in all potential participants n (% of {total:,})": _counts_with_percentages(fixed.n_currently_eligible, total),
     })
-    display(table.style.hide(axis="index"))
+
+
+def show_fixed_membership_diagnostics(results):
+    display(fixed_membership_table(results).style.hide(axis="index"))
 
 
 def show_recorded_metadata(results):
