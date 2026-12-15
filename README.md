@@ -34,6 +34,10 @@ python reproduce_rtm3.py --n-patients 1000 --output-dir results_smoke --progress
 
 ## Sources and outputs
 
+### False alarms concentrated in a subgroup
+
+The [supplement on unequal false-alarm rates](results/fractional_far/README.md) compares the main FAR sweep with a minority experiencing most or all alarms. It separates redistribution at a fixed mean from a lower mean when only that subgroup experiences the stated rate. Run `python rtm3_fractional_far.py` to reproduce Figures 5–6, the full results and paired contrasts without changing the main results.
+
 ### Additional paired participant analysis
 
 Reproduce the new measured-versus-latent classification analysis separately:

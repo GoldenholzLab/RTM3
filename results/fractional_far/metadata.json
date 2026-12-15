@@ -1,0 +1,52 @@
+{
+  "software": {
+    "python": "3.13.2",
+    "platform": "macOS-27.3-arm64-arm-64bit-Mach-O",
+    "numpy": "2.2.5",
+    "scipy": "1.15.3",
+    "pandas": "2.2.3",
+    "matplotlib": "3.10.0"
+  },
+  "participants": 100000,
+  "n_high": [
+    10714,
+    10000,
+    15000
+  ],
+  "seeds": {
+    "latent": 20260813,
+    "daily_alarms": 20260815,
+    "subgroup": 20260816,
+    "additional_alarms": 20260817,
+    "bootstrap": 20260818
+  },
+  "array_sha256": {
+    "latent_daily": "86418f8c2abc864858e95612ca24820a99db71f0521911b360961bafde6d20d0",
+    "long_term_total": "2a66b529678d29fd1de585ee3bbb015c6d89ac44fd097aca3b2852fc896e0d5f",
+    "group_ranks": "289a83ff547d61c508696d5ac0565de475c98324f03f8db5244bbf5713a49777"
+  },
+  "inputs_sha256": {
+    "realSim.py": "7c4f1ac426a136b7539ed6ab868164e3af67d2322cb9ed558fe34f5428e3ee9d",
+    "reproduce_rtm3.py": "1aa9d6e563c0ef3e6e20af4551e8c660a63793169304ed900d15470162b9040b",
+    "rtm3_paired.py": "1338a05090b1bf8a31addc7c03e8a27ee987725ea10495152933437533b6599c",
+    "rtm3_fractional_far.py": "a06a33d1a18aa0dfad6a1ba6d58c8c034d58731366de5c82474e47299ddb232b",
+    "results/rtm3_primary_results.csv": "1ad7087be64353e6795d8ababfd0d5dc5a573f24bf20650273ea866cbba75758",
+    "results/rtm3_cohort_sensitivity_results.csv": "7e348c9fa36b923f15f66cc822b175b7bf9950870c634111ebd3abd59efebdd0",
+    "results/paired_type3/paired_summary.csv": "2e6b1bcec32371d5d809a6763b8289f72521b0221adf584d0b7bae5815c3f9d7",
+    "results/rtm3_run_metadata.json": "d77f7196b75be52ddad6fd92d4ba9f4a5fbc9fa925380a68cf7d1b964237d983",
+    "results/paired_type3/paired_metadata.json": "cf55d9a2f2558e0e6bbc12df37cbc8c3714739f326ddbba494c601b460a46d44"
+  },
+  "checks_passed": [
+    "archived daily diaries and long-term totals",
+    "nested alarms",
+    "11 primary and 11 fixed FAR conditions",
+    "3 paired classification tables at full sensitivity",
+    "zero-FAR controls and MPC denominators"
+  ],
+  "outputs_sha256": {
+    "outcomes.csv": "49fc3c3e2970bc892080dbd0ae607ed4dde08a46d5c83e9e7c4ef1824034d426",
+    "contrasts.csv": "4f21976d120f69591da435555513a0874f83563478970e14fe35934e2ac3fda9",
+    "figure5_concentrated.png": "e1e1ea2fbac6828d19265c459b4e4f422f9d111b833e25ab425a91745d11b597",
+    "figure6_subgroup.png": "ca0573de306c22c1f53ad45ecd75102e2c18f6cf7d9e3f19f09c3fa42f0ab266"
+  }
+}
