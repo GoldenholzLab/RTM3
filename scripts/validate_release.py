@@ -3,6 +3,7 @@
 import base64
 import hashlib
 import json
+import sys
 from pathlib import Path
 from zipfile import ZipFile
 import xml.etree.ElementTree as ET
@@ -25,6 +26,9 @@ def citation_identity(instruction):
 
 
 def main():
+    sys.path.insert(0, str(ROOT))
+    from rtm3_reporting import verify_analysis_source
+
     metadata = json.loads((ROOT / "results/rtm3_run_metadata.json").read_text())
     names = {key: f"rtm3_{key}_results.csv" for key in ["primary", "cohort", "threshold", "interval", "correction"]}
     names.update({key: f"rtm3_{key}_sensitivity_results.csv" for key in ["cohort", "threshold", "interval", "correction"]})
@@ -33,7 +37,7 @@ def main():
                  selection_figure="appendix_selection_diagnostics.png")
     for key, expected in metadata["artifact_sha256"].items():
         assert sha(ROOT / "results" / names[key]) == expected, f"Hash mismatch: {key}"
-    assert sha(ROOT / "reproduce_rtm3.py") == metadata["script_sha256"]
+    source_version = verify_analysis_source(ROOT, metadata["script_sha256"])
     assert sha(ROOT / "realSim.py") == metadata["simulator_provenance"]["local_source_sha256"]
     embedded = {}
     for name, count in [("for_rtm3_paper.ipynb", 2), ("for_appendix_RTM3.ipynb", 3)]:
@@ -78,7 +82,7 @@ def main():
             assert "Epilepsy Behav. 2015" in visible(xml)
             paragraphs = xml.findall("./w:body/w:p", ns)
             (ROOT / "revision_20260915/manuscript_text.txt").write_text("\n".join(visible(p).rstrip() for p in paragraphs) + "\n")
-    report = {"status": "PASS", "source_and_output_hashes": "match", "main_notebook_images": 2,
+    report = {"status": "PASS", "analysis_source": source_version, "released_output_hashes": "match", "main_notebook_images": 2,
               "appendix_notebook_images": 3, "main_notebook_images_equal_saved_PNGs": True,
               "DOCX_images_equal_generated_images": True, "live_Zotero_fields_preserved": 17,
               "post_Word_prose_changes": "only the two requested printed journal-abbreviation corrections",

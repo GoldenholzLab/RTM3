@@ -32,7 +32,7 @@ NS = {"w": "http://schemas.openxmlformats.org/wordprocessingml/2006/main",
       "m": "http://schemas.openxmlformats.org/officeDocument/2006/math"}
 FIGURES = [
     ("appendix_fixed_vs_reselected.png", "Fixed versus reselected cohorts",
-     "The lower-left panel uses 0 to 40 percent with ticks every 10 percentage points. Selection uses 100,000 potential participants; observed RTM uses all selected participants; MPC uses selected participants with positive measured baseline. The fixed cohort is a hypothetical diagnostic, as qualified above."),
+     "All six panels use a common scale from 0 to 100 percent. Selection uses 100,000 potential participants; observed RTM uses all selected participants; MPC uses selected participants with positive measured baseline. The fixed cohort is a hypothetical diagnostic, as qualified above."),
     ("appendix_original_25_day.png", "Sensitivity analysis of the 25-day eligibility rule",
      "Only the interval criterion differs between the two series. Monthly counts and the reference retain the primary definitions. Selection and outcome denominators are those in the complete tables above."),
     ("appendix_correction_alternatives.png", "False-alarm correction and interval alternatives",
@@ -96,7 +96,7 @@ def assembled_source(nb, out):
                     title = "Recorded simulation design"
                 elif table_number == 2:
                     title = "Recorded simulation software"
-                elif "Retained n" in head:
+                elif any(column.startswith("Retained n") for column in head):
                     title = "Fixed membership and current detector eligibility"
                 elif "each_baseline_month_threshold_raw" in head:
                     title = "Raw additive thresholds and eligibility mask agreement"

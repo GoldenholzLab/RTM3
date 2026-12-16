@@ -7,6 +7,7 @@ import hashlib
 import json
 import math
 import subprocess
+import sys
 import types
 from fractions import Fraction
 from decimal import Decimal
@@ -27,6 +28,9 @@ from lxml import etree
 
 from export_appendix import BASE_COMMIT, NS, ROOT, table_rows
 
+sys.path.insert(0,str(ROOT))
+import rtm3_reporting as revised
+
 OUT=ROOT/"results"/"appendix_export"
 WARNING="The fixed perfect-detector cohort is hypothetical and completely unrealistic as an enrollment strategy for a trial whose eligibility is determined by the imperfect detector being evaluated."
 
@@ -39,20 +43,35 @@ def sha(data):return hashlib.sha256(data).hexdigest()
 def norm(value):return " ".join(value.replace("\u200b", "").split())
 
 
-def verify_tables(nb, original):
+def verify_notebook_tables(nb, original):
     def tables(book):
         return [table_rows(o.data["text/html"]) for c in book.cells for o in c.get("outputs",[]) if "text/html" in o.get("data",{})]
     old=tables(original);new=tables(nb)
-    assert len(old)==21 and len(new)==22
+    assert len(old)==21 and len(new)==26
     unmatched=list(range(len(new)))
     coverage=[]
     for i,table in enumerate(old,1):
         match=next(j for j in unmatched if new[j]==table)
         unmatched.remove(match)
         coverage.append({"original_table":i,"updated_table":match+1,"body_rows":len(table[1]),"all_cells_identical":True})
-    assert len(unmatched)==1 and "Retained n" in new[unmatched[0]][0]
+    # The notebook adds a membership table and four paired analyses to the release.
+    additions = [
+        ("Retained n (% of 100,000)", 21),
+        ("Both RTM n (% of selected)", 5),
+        ("Measured RTM %", 5),
+        ("Measurement-only / selected %, 95% CI", 5),
+        ("Latent eligible n", 5),
+    ]
+    for index, (column, count) in zip(unmatched, additions, strict=True):
+        headers, rows = new[index]
+        assert column in headers and len(rows) == count, (index + 1, headers)
+    return new, coverage
+
+
+def verify_tables(nb, original):
+    new, coverage = verify_notebook_tables(nb, original)
     doc=Document(OUT/"RTM3_appendix.docx")
-    assert len(doc.tables)==22
+    assert len(doc.tables)==len(new)
     for i,(table,expected) in enumerate(zip(doc.tables,new),1):
         actual=[[norm(c.text) for c in r.cells] for r in table.rows]
         want=[[norm(x) for x in expected[0]]]+[[norm(x) for x in r] for r in expected[1]]
@@ -64,17 +83,14 @@ def verify_tables(nb, original):
                 for paragraph in cell.paragraphs:
                     assert paragraph.paragraph_format.keep_with_next == (row_index == 0)
     html=BeautifulSoup((ROOT/"results/notebooks/for_appendix_RTM3.html").read_text(),"html.parser")
-    assert len(html.select("table"))==22
+    assert len(html.select("table"))==len(new)
     for tag,expected in zip(html.select("table"),new):
         assert table_rows(str(tag))==expected
-    return {"original_tables":21,"retained_original_body_rows":sum(len(t[1]) for t in old),
-            "updated_tables":22,"updated_body_rows":sum(len(t[1]) for t in new),"coverage":coverage}
+    return {"original_tables":len(coverage),"retained_original_body_rows":sum(t["body_rows"] for t in coverage),
+            "updated_tables":len(new),"updated_body_rows":sum(len(t[1]) for t in new),"coverage":coverage}
 
 
 def verify_figures(nb):
-    import sys
-    sys.path.insert(0,str(ROOT))
-    import rtm3_reporting as revised
     original=types.ModuleType("original_reporting")
     exec(compile(blob("rtm3_reporting.py"),"original_reporting.py","exec"),original.__dict__)
     results=revised.load_results(ROOT/"results")
@@ -84,15 +100,15 @@ def verify_figures(nb):
     configurations.append((pd.concat([results["primary"].assign(rule="Main: monthly counts only"),orig_rule.assign(rule="Monthly counts plus original 25-day rule")]),"rule","Sensitivity analysis of the 25-day eligibility rule"))
     for frame,group,title in configurations:
         a=original.comparison_figure(frame,group,title);b=revised.comparison_figure(frame,group,title)
-        for i,(aa,bb) in enumerate(zip(a.axes,b.axes)):
+        for aa,bb in zip(a.axes,b.axes,strict=True):
             assert len(aa.lines)==len(bb.lines)
             for la,lb in zip(aa.lines,bb.lines):
                 np.testing.assert_array_equal(la.get_xdata(),lb.get_xdata());np.testing.assert_array_equal(la.get_ydata(),lb.get_ydata())
                 assert (la.get_label(),la.get_marker(),la.get_linestyle())==(lb.get_label(),lb.get_marker(),lb.get_linestyle())
             assert aa.get_xlim()==bb.get_xlim()
-            if group=="cohort_strategy" and i==3:
-                assert bb.get_ylim()==(0,40)
-                np.testing.assert_array_equal(bb.get_yticks(),[0,10,20,30,40])
+            if group=="cohort_strategy":
+                assert bb.get_ylim()==(0,100)
+                np.testing.assert_array_equal(bb.get_yticks(),[0,20,40,60,80,100])
             else:
                 assert aa.get_ylim()==bb.get_ylim()
                 np.testing.assert_array_equal(aa.get_yticks(),bb.get_yticks())
@@ -113,16 +129,16 @@ def verify_figures(nb):
     assert not html.select("script[src],link[href]")
     assert all(not i["src"].startswith(("http:","https:","file:")) for i in html.select("img"))
     assert len(html.select("math"))==51
-    return {"count":3,"all_plot_values_unchanged":True,"only_axis_change":"cohort FAR selection: 0 to 40; ticks 0,10,20,30,40",
+    return {"count":3,"all_plot_values_unchanged":True,"only_axis_change":"all six cohort panels from 0 to 100 in steps of 20",
             "PNG_bytes_identical_in_notebook_HTML_DOCX":True,"corrected_figure_sha256":sha(pngs[0]),"HTML_external_resources":0,
             "Word_inline_figure_width_inches":9.4,"Word_drawing_paragraphs_centered":True}
 
 
 def verify_numbers():
+    source=revised.verify_analysis_source(ROOT,sha(blob("reproduce_rtm3.py")))
     files=list((ROOT/"results").glob("*.csv"))+list((ROOT/"results").glob("*.json"))
     protected={str(p.relative_to(ROOT)):sha(p.read_bytes()) for p in files}
-    for name in ["reproduce_rtm3.py","realSim.py"]:
-        protected[name]=sha((ROOT/name).read_bytes())
+    protected["realSim.py"]=sha((ROOT/"realSim.py").read_bytes())
     for path,digest in protected.items():assert digest==sha(blob(path)),path
     primary=pd.read_csv(ROOT/"results/rtm3_primary_results.csv")
     for p in (ROOT/"results").glob("*.csv"):
@@ -168,7 +184,7 @@ def verify_numbers():
     monthly=np.array([[6,6,4,4,4],[6,6,5,5,5],[5,5,5,5,5],[6,6,6,6,6],[6,6,7,7,7]])
     assert f(monthly,np.full(5,5.),1.,long_term_total=np.full(5,180)).tolist()==[False,True,False,False,False]
     assert f(np.array([[1,1,0,0,0],[1,1,1,0,0]]),np.full(2,5.),.1,long_term_total=np.full(2,180)).tolist()==[False,True]
-    return {"protected_file_hashes":protected,"protected_files_byte_identical_to_pinned_release":True,"endpoint_values":endpoints,"CSV_denominators_and_ratios":True,"threshold_equivalence":True,"oracle_invariance":True,"interval_maxima_reconciled":True,"selection_CSV_agreement":True,"strict_tie_boundary_fixtures":7,"simulation_rerun":False}
+    return {"analysis_source":source,"protected_file_hashes":protected,"protected_files_byte_identical_to_pinned_release":True,"endpoint_values":endpoints,"CSV_denominators_and_ratios":True,"threshold_equivalence":True,"oracle_invariance":True,"interval_maxima_reconciled":True,"selection_CSV_agreement":True,"strict_tie_boundary_fixtures":7,"simulation_rerun":False}
 
 
 def verify_interval_grid_comparison():
@@ -239,7 +255,8 @@ def verify_structure(nb,original):
         endpoint=etree.parse(str(OUT/"native_equations"/displays[6]["omml_file"]))
         assert endpoint.xpath("//m:dPr/m:begChr[@m:val='|']",namespaces=NS)
         assert endpoint.xpath("//m:dPr/m:endChr[@m:val='|']",namespaces=NS)
-        assert len(root.xpath("//w:tbl/w:tr[1]/w:trPr/w:tblHeader",namespaces=NS))==22
+        header_count=len(root.xpath("//w:tbl/w:tr[1]/w:trPr/w:tblHeader",namespaces=NS))
+        assert header_count==len(root.xpath("//w:tbl",namespaces=NS))==26
         # No prior DOCX or Zotero fields were imported; no fields were flattened.
         allfields=root.xpath("//w:instrText/text()",namespaces=NS)
         assert not any("ZOTERO" in x for x in allfields)
@@ -248,14 +265,17 @@ def verify_structure(nb,original):
     old_grid_comparison = 'Compared with the main analysis, the observed-day rule changed observed RTM and MPC less than the original rule did; the oracle-day rule changed them more. These comparisons concern the largest absolute differences across the sweep, not a uniform ordering at every condition.'
     revised_grid_comparison = "The original rule's larger overall maxima include the sensitivity sweep; the observed-day and oracle-day alternatives were evaluated only on the 11-point FAR sweep. On that common FAR sweep, the observed-day and original rules have equal maximum absolute changes from the main analysis: 0.9571218755 percentage points for observed RTM and 0.8658008658 percentage points for MPC. The oracle-day rule has larger maxima on that same FAR grid. These comparisons concern maxima across conditions, not a uniform ordering at every condition."
     assert sum(old_grid_comparison in x for x in old_md) == 1
-    assert all(x.replace(old_grid_comparison, revised_grid_comparison) in new_md for x in old_md)
+    old_status = "PASS: the current analysis and simulator files match the recorded source hashes."
+    source = revised.verify_analysis_source(ROOT,sha(blob("reproduce_rtm3.py")))
+    new_status = f"PASS. Verified the {source} and the recorded simulator hash."
+    assert all(x.replace(old_grid_comparison, revised_grid_comparison).replace(old_status, new_status) in new_md for x in old_md)
     old_plain=[o.data["text/plain"] for c in original.cells for o in c.get("outputs",[]) if set(o.get("data",{}))=={"text/plain"}]
     new_plain=[o.data["text/plain"] for c in nb.cells for o in c.get("outputs",[]) if set(o.get("data",{}))=={"text/plain"}]
     assert old_plain==new_plain
     assert sum(WARNING in c.source for c in nb.cells if c.cell_type=="markdown")==2
     html=BeautifulSoup((ROOT/"results/notebooks/for_appendix_RTM3.html").read_text(),"html.parser")
     assert sum(norm(t.get_text())==WARNING for t in html.select("strong"))==2
-    return {"OOXML_well_formed":True,"bold_warning_in_three_formats":True,"original_generated_narratives_accounted_for":len(old_md),"intentional_grid_qualification_corrections":1,"original_plain_provenance_validation_outputs_retained":len(old_plain),"equations_native":51,"display_equations_with_live_numbers":9,"strict_and_inclusive_inequalities_and_absolute_value_structure":True,"repeated_table_headers":22,"Zotero_fields_in_source":"None; inputs were Markdown, HTML, notebook, CSV, JSON"}
+    return {"OOXML_well_formed":True,"bold_warning_in_three_formats":True,"original_generated_narratives_accounted_for":len(old_md),"intentional_grid_qualification_corrections":1,"original_plain_provenance_validation_outputs_retained":len(old_plain),"equations_native":51,"display_equations_with_live_numbers":9,"strict_and_inclusive_inequalities_and_absolute_value_structure":True,"repeated_table_headers":header_count,"Zotero_fields_in_source":"None; inputs were Markdown, HTML, notebook, CSV, JSON"}
 
 
 def main():

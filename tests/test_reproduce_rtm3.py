@@ -13,6 +13,16 @@ import reproduce_rtm3 as rtm
 
 
 class CoreSimulationTests(unittest.TestCase):
+    def test_figure_one_uses_common_percentage_scale(self):
+        primary = pd.read_csv(ROOT / "results/rtm3_primary_results.csv")
+        with rtm.plt.rc_context():
+            fig = rtm.make_main_figure(primary)
+            self.addCleanup(rtm.plt.close, fig)
+            self.assertEqual(len(fig.axes), 4)
+            for axis in fig.axes:
+                self.assertEqual(axis.get_ylim(), (0, 100))
+                np.testing.assert_array_equal(axis.get_yticks(), [0, 20, 40, 60, 80, 100])
+
     def test_pinned_upstream_simulator_bytes(self):
         digest = hashlib.sha256((ROOT / "realSim.py").read_bytes()).hexdigest()
         self.assertEqual(digest, rtm.SIMULATOR_PROVENANCE["upstream_source_sha256"])

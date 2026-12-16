@@ -34,6 +34,31 @@ python reproduce_rtm3.py --n-patients 1000 --output-dir results_smoke --progress
 
 ## Sources and outputs
 
+### R1 results
+
+The [perfect-detector breakdown](results/r1/perfect_detector_rtm.csv) classifies all 35,393 selected participants using equation 6. Each participant appears in one partition row. Summary rows overlap with those groups. The observed RTM total is 13,170 (37.21%).
+
+The revised appendix reports counts and percentages together in [Table 7](results/r1/table_7.csv) and [Table 14](results/r1/table_14.csv). The column headers identify the denominator. [Figure 1](results/r1/figure1_sensitivity_and_FAR_vs_RTM_mpc_ci.png) and the [fixed versus reselected cohort figure](results/r1/appendix_fixed_vs_reselected.png) use a common 0–100% scale. The original run metadata and saved notebook outputs describe the earlier release.
+
+To rebuild these files from the saved results, run the following from the repository root.
+
+```bash
+python scripts/perfect_detector_rtm.py > results/r1/perfect_detector_rtm.csv
+python - <<'PY'
+from pathlib import Path
+import rtm3_reporting as report
+from reproduce_rtm3 import make_main_figure
+
+out = Path("results/r1")
+results = report.load_results()
+report.fixed_membership_table(results).to_csv(out / "table_7.csv", index=False)
+report.paired_classification_table(report.load_paired_results()).to_csv(out / "table_14.csv", index=False)
+make_main_figure(results["primary"], out)
+report.comparison_figure(results["cohort"], "cohort_strategy", "Fixed versus reselected cohorts",
+                         out / "appendix_fixed_vs_reselected.png")
+PY
+```
+
 ### False alarms concentrated in a subgroup
 
 The [supplement on unequal false-alarm rates](results/fractional_far/README.md) compares the main FAR sweep with a minority experiencing most or all alarms. It separates redistribution at a fixed mean from a lower mean when only that subgroup experiences the stated rate. Run `python rtm3_fractional_far.py` to reproduce Figures 5–6, the full results and paired contrasts without changing the main results.

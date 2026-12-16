@@ -185,7 +185,9 @@ MPC denotes the median percentage reduction from baseline; positive values indic
 def comparison_figure(frame, group, title, output=None):
     """Plot selection and both outcomes, without implying a causal decomposition."""
     sweeps = list(frame.sweep.drop_duplicates())
-    fig, axes = plt.subplots(len(sweeps), 3, figsize=(13.5, 4 * len(sweeps)), squeeze=False)
+    cohort_plot = group == "cohort_strategy"
+    fig, axes = plt.subplots(len(sweeps), 3, figsize=(13.5, 4 * len(sweeps)),
+                             squeeze=False, dpi=300 if cohort_plot else None)
     for row, sweep in enumerate(sweeps):
         xcol, scale = ("sensitivity", 100) if sweep == "sensitivity" else ("FAR", 1)
         for index, (label, part) in enumerate(frame[frame.sweep.eq(sweep)].groupby(group, sort=False)):
@@ -201,17 +203,17 @@ def comparison_figure(frame, group, title, output=None):
                 axis.set_ylabel(ylabel)
                 axis.grid(alpha=.25)
                 axis.spines[["top", "right"]].set_visible(False)
-        # Presentation-only limit for this figure's false-alarm selection panel.
-        if group == "cohort_strategy" and title == "Fixed versus reselected cohorts" and sweep == "FAR":
-            axes[row, 0].set_ylim(0, 40)
-            axes[row, 0].set_yticks(np.arange(0, 41, 10))
+        if cohort_plot:
+            for axis in axes[row]:
+                axis.set_ylim(0, 100)
+                axis.set_yticks(np.arange(0, 101, 20))
     handles, labels = axes[0, 0].get_legend_handles_labels()
     fig.suptitle(title, fontsize=15)
     fig.legend(handles, labels, loc="lower center", ncol=1 if len(labels) > 2 else 2, fontsize=9)
     bottom = .08 + .032 * len(labels) / len(sweeps)
     fig.tight_layout(rect=(0, bottom, 1, .96))
     if output:
-        fig.savefig(output, dpi=180, bbox_inches="tight")
+        fig.savefig(output, dpi=300 if cohort_plot else 180, bbox_inches="tight")
     return fig
 
 
@@ -275,16 +277,31 @@ def show_recorded_metadata(results):
     display(Markdown("```json\n" + json.dumps(results["metadata"], indent=2, sort_keys=True) + "\n```"))
 
 
+def verify_analysis_source(root, recorded_sha256):
+    """Verify the exact run source or its R1 Figure 1 scale-only revision."""
+    current = hashlib.sha256((Path(root) / "reproduce_rtm3.py").read_bytes()).hexdigest()
+    if current == recorded_sha256:
+        return "recorded run source"
+    # The original CSVs and metadata still identify the September run. Pin both
+    # complete files so that any further edit requires fresh verification.
+    if (recorded_sha256, current) == (
+        "1aa9d6e563c0ef3e6e20af4551e8c660a63793169304ed900d15470162b9040b",
+        "f503efed66d50dcf2df2c9fee3fd16ddb7290392937695270b1247f9c779daf4",
+    ):
+        return "R1 Figure 1 scale revision of the recorded run source"
+    raise AssertionError("Unrecognized analysis source hash")
+
+
 def validate_artifacts(results, root=Path.cwd()):
     root = Path(root)
     metadata = results["metadata"]
     assert results["validation"]["status"] == "PASS"
-    assert hashlib.sha256((root / "reproduce_rtm3.py").read_bytes()).hexdigest() == metadata["script_sha256"]
+    source = verify_analysis_source(root, metadata["script_sha256"])
     assert hashlib.sha256((root / "realSim.py").read_bytes()).hexdigest() == metadata["simulator_provenance"]["local_source_sha256"]
     assert len(results["primary"]) == 21
     assert results["primary"].n_total.eq(metadata["n_patients_per_condition"]).all()
     display(results["validation"])
-    display(Markdown("PASS: the current analysis and simulator files match the recorded source hashes. All 21 primary conditions use the recorded cohort size."))
+    display(Markdown(f"PASS. Verified the {source} and the recorded simulator hash. All 21 primary conditions use the recorded cohort size."))
 
 
 def summarize_results(results):

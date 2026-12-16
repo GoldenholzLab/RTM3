@@ -1,0 +1,14 @@
+group_type,group,n,n_selected,percent_of_selected
+partition,Below reference then closer,6285,35393,17.76
+partition,Below reference then equally far or farther,7702,35393,21.76
+partition,Baseline equals reference,112,35393,0.32
+partition,Observed RTM ending at or above reference,6137,35393,17.34
+partition,Observed RTM ending below reference,7033,35393,19.87
+partition,Above reference then equal distance below,121,35393,0.34
+partition,Above reference then farther below,3953,35393,11.17
+partition,Above reference then unchanged or higher,4050,35393,11.44
+summary,Above reference then higher than baseline,3744,35393,10.58
+summary,All baselines below reference,13987,35393,39.52
+summary,Below reference then exactly at reference,44,35393,0.12
+summary,Observed RTM,13170,35393,37.21
+summary,Above reference then equally far or farther below,4074,35393,11.51

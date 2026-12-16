@@ -730,6 +730,7 @@ def make_main_figure(primary_results: pd.DataFrame, output_dir: Path | None = No
         axis.axhline(perfect_mpc, color="#777777", linestyle="--", linewidth=1.5)
 
     for axis in axes.flat:
+        axis.set_ylim(0, 100)
         axis.grid(True, color="#D9D9D9", linestyle="--", linewidth=0.8, alpha=0.8)
         axis.spines["top"].set_visible(False)
         axis.spines["right"].set_visible(False)
@@ -738,10 +739,6 @@ def make_main_figure(primary_results: pd.DataFrame, output_dir: Path | None = No
     axes[1, 0].set_ylabel("Placebo MPC (%)")
     axes[1, 0].set_xlabel("Sensitivity (%)")
     axes[1, 1].set_xlabel("False alarm rate (alarms/day)")
-    axes[0, 0].set_ylim(0, 100)
-    axes[0, 1].set_ylim(0, 100)
-    axes[1, 0].set_ylim(bottom=min(-5, axes[1, 0].get_ylim()[0]))
-    axes[1, 1].set_ylim(bottom=min(-5, axes[1, 1].get_ylim()[0]))
 
     axes[0, 0].set_title("A", fontweight="bold")
     axes[0, 1].set_title("B", fontweight="bold")
